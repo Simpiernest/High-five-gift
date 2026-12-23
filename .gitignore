@@ -1,0 +1,18 @@
+node_modules/
+.next/
+out/
+.npm-cache/
+.idea/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.env*
+!.env.example
+*.log
+.DS_Store
+
+# Original WhatsApp reference screenshots contain private messages.
+/WhatsApp Image *.jpeg
+
+# Unused legacy mockup images.
+/public/assets/
