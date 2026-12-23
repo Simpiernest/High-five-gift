@@ -52,6 +52,19 @@
 .catalogue-page .catalog-sort { gap:6px; border:1px solid var(--line); padding-inline-start:8px; border-radius:5px; background:#fffaf2; }
 .catalogue-page .catalog-sort select { border:0; background-color:transparent; line-height:1.25; }
 .catalog-count { color:var(--muted); margin:.44rem 0 .62rem; font-size:.85rem; }
+.catalog-count:focus { outline: none; }
+.catalog-count { scroll-margin-top: 7rem; }
+.collection-layout .catalog-count { margin: 0; }
+.catalog-pagination { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:.5rem; margin-top:clamp(1.25rem,2.6vw,2rem); }
+.catalog-pagination button {
+  display:inline-flex; justify-content:center; align-items:center; gap:.26rem;
+  min-width:44px; min-height:44px; padding-inline:.62rem;
+  border:1px solid #ddcdb8; border-radius:5px; background:#fffaf3;
+  font-size:.87rem; font-weight:700;
+}
+.catalog-pagination button:disabled { opacity:.48; cursor:default; }
+.catalog-pagination button[aria-current="page"] { background:#97601b; border-color:#97601b; color:#fff; }
+.catalog-pagination button:not(:disabled):not([aria-current]):hover { background:#f1e4d2; }
 .collection-layout .catalog-toolbar { margin-bottom:.65rem; }
 .catalogue-page .product-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .catalogue-page .product-card { background:#fbf3e8; border-color:#eaddcd; }

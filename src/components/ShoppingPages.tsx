@@ -47,6 +47,7 @@ export function ProductGrid({ items }: { items: readonly Product[] }) {
   return <div className="product-grid">{items.map(product => <ProductCard key={product.slug} product={product}/>)}</div>;
 }
 
+const PRODUCTS_PER_PAGE = 12;
 const priceLimit = Math.max(500, Math.ceil(Math.max(0, ...products.map(product => product.price / 100)) / 50) * 50);
 const availabilityOptions = Object.entries(availabilityLabels) as [Product['availability'], string][];
 
@@ -68,6 +69,8 @@ export function ShopPage({ category, query = '', search = false }: { category?: 
   const [to, setTo] = useState('');
   const [sort, setSort] = useState('featured');
   const [keyword, setKeyword] = useState(query);
+  const [page, setPage] = useState(1);
+  const resultsStatus = useRef<HTMLParagraphElement>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const collection = category ? getCategory(category) : undefined;
   const terms = keyword.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -83,6 +86,24 @@ export function ShopPage({ category, query = '', search = false }: { category?: 
   });
 
   if (sorters[sort]) matches.sort(sorters[sort]);
+  const pageCount = Math.ceil(matches.length / PRODUCTS_PER_PAGE);
+  const currentPage = Math.min(page, Math.max(1, pageCount));
+  const offset = (currentPage - 1) * PRODUCTS_PER_PAGE;
+  const visible = matches.slice(offset, offset + PRODUCTS_PER_PAGE);
+
+  const resultsLabel = matches.length > 1
+    ? `Showing ${offset + 1}–${offset + visible.length} of ${matches.length} products`
+    : matches.length === 1 ? '1 product' : '0 products';
+  const resultCount = <p className="catalog-count" role="status" tabIndex={-1} ref={resultsStatus}>{resultsLabel}</p>;
+
+  function showPage(nextPage: number) {
+    if (nextPage === currentPage) return;
+    setPage(nextPage);
+    requestAnimationFrame(() => {
+      resultsStatus.current?.scrollIntoView({ block: "start" });
+      resultsStatus.current?.focus({ preventScroll: true });
+    });
+  }
 
   function reset() {
     setSelected([]);
@@ -91,10 +112,11 @@ export function ShopPage({ category, query = '', search = false }: { category?: 
     setTo('');
     setKeyword(query);
     setSort('featured');
+    setPage(1);
   }
 
   const sortControl = <label className="catalog-sort">Sort by
-    <select aria-label="Sort products" value={sort} onChange={event => setSort(event.target.value)}>
+    <select aria-label="Sort products" value={sort} onChange={event => { setSort(event.target.value); setPage(1); }}>
       <option value="featured">Featured</option><option value="ascending">Price: low to high</option>
       <option value="descending">Price: high to low</option><option value="newest">Newest</option><option value="name">Name</option>
     </select>
@@ -116,23 +138,23 @@ export function ShopPage({ category, query = '', search = false }: { category?: 
             <fieldset>
               <legend>Category</legend>
               {categories.map(item => <label className="check-filter" key={item.slug}>
-                <input type="checkbox" checked={selected.includes(item.slug)} onChange={() => setSelected(previous => toggle(previous, item.slug))}/>
+                <input type="checkbox" checked={selected.includes(item.slug)} onChange={() => { setSelected(previous => toggle(previous, item.slug)); setPage(1); }}/>
                 <span>{item.name}</span><small>{products.filter(product => product.categories.some(slug => slug === item.slug)).length}</small>
               </label>)}
             </fieldset>
             <fieldset>
               <legend>Price Range</legend>
               <input className="price-slider" type="range" min={0} max={priceLimit} value={to ? Math.min(priceLimit, Number(to)) : priceLimit} aria-label="Maximum price slider"
-                onChange={event => setTo(event.target.value)}/>
+                onChange={event => { setTo(event.target.value); setPage(1); }}/>
               <div className="price-filter">
-                <label>Min (GH₵)<input type="number" min="0" step="0.01" value={from} onChange={event => setFrom(event.target.value)}/></label>
-                <label>Max (GH₵)<input type="number" min="0" step="0.01" value={to} placeholder={String(priceLimit)} onChange={event => setTo(event.target.value)}/></label>
+                <label>Min (GH₵)<input type="number" min="0" step="0.01" value={from} onChange={event => { setFrom(event.target.value); setPage(1); }}/></label>
+                <label>Max (GH₵)<input type="number" min="0" step="0.01" value={to} placeholder={String(priceLimit)} onChange={event => { setTo(event.target.value); setPage(1); }}/></label>
               </div>
             </fieldset>
             <fieldset>
               <legend>Availability</legend>
               {availabilityOptions.map(([value, label]) => <label className="check-filter" key={value}>
-                <input type="checkbox" checked={availability.includes(value)} onChange={() => setAvailability(previous => toggle(previous, value))}/>
+                <input type="checkbox" checked={availability.includes(value)} onChange={() => { setAvailability(previous => toggle(previous, value)); setPage(1); }}/>
                 <span>{label}</span><small>{products.filter(product => product.availability === value).length}</small>
               </label>)}
             </fieldset>
@@ -140,17 +162,28 @@ export function ShopPage({ category, query = '', search = false }: { category?: 
         </aside>}
         <section aria-label="Products" className="catalog-results">
           <div className="catalog-toolbar">
-            {collection ? <p role="status">{matches.length} {matches.length === 1 ? 'Product' : 'Products'}</p> :
+            {collection ? resultCount :
               <div className="catalog-search"><Search size={17}/><input type="search" aria-label="Search products" placeholder="Search products…" maxLength={120}
-                value={keyword} onChange={event => setKeyword(event.target.value)}/></div>}
+                value={keyword} onChange={event => { setKeyword(event.target.value); setPage(1); }}/></div>}
             {sortControl}
           </div>
-          {!collection && <p className="catalog-count" role="status">{matches.length} {matches.length === 1 ? 'product' : 'products'}</p>}
-          {matches.length ? <ProductGrid items={matches}/> : <div className="empty-state">
+          {!collection && resultCount}
+          {visible.length ? <ProductGrid items={visible}/> : <div className="empty-state">
             <h2>{collection && !collectionItems.length ? 'This collection is coming soon' : 'No products found'}</h2>
             <p>Try a different search or browse all jewellery and gifts.</p>
             {collection ? <Button asChild><Link href="/shop">Browse all products <ArrowRight size={16}/></Link></Button> : <Button type="button" onClick={reset}>Clear all filters</Button>}
           </div>}
+          {pageCount > 1 && <nav className="catalog-pagination" aria-label="Catalogue pages">
+            <button type="button" disabled={currentPage === 1} onClick={() => showPage(currentPage - 1)}>
+              <ChevronLeft size={17} aria-hidden="true"/> Previous
+            </button>
+            {Array.from({ length: pageCount }, (_, index) => index + 1).map(number => <button type="button"
+              key={number} aria-label={"Page " + number} aria-current={number === currentPage ? "page" : undefined}
+              onClick={() => showPage(number)}>{number}</button>)}
+            <button type="button" disabled={currentPage === pageCount} onClick={() => showPage(currentPage + 1)}>
+              Next <ChevronRight size={17} aria-hidden="true"/>
+            </button>
+          </nav>}
         </section>
       </div>
       <ServiceStrip/>

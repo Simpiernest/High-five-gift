@@ -144,21 +144,38 @@ try {
   pass('Persisted cart, quantities, drawer totals and keyboard dismissal');
 
   await go('/shop');
-  await until(() => evaluate('Array.from(document.querySelectorAll(".product-image-link img")).every(image => image.complete && image.naturalWidth > 0)'), 'shop product images');
+  const loadedShopImages = async () => {
+    await until(() => evaluate('Array.from(document.querySelectorAll(".catalog-results .product-image-link img")).every(image => image.complete && image.naturalWidth > 0 && getComputedStyle(image).objectFit === "contain")'), 'full shop product photos');
+    return evaluate('Array.from(document.querySelectorAll(".catalog-results .product-image-link img"), image => image.currentSrc)');
+  };
   assert.ok(await evaluate('Array.from(document.querySelectorAll(".check-filter")).every(item => item.getBoundingClientRect().right <= document.querySelector(".catalog-filters").getBoundingClientRect().right)'), 'Filter labels reach outside the sidebar');
-  assert.equal(await evaluate('document.querySelector(".catalog-count").textContent'), '23 products');
-  assert.equal(await evaluate('document.querySelectorAll(".catalog-results .product-card").length'), 23);
-  assert.equal(await evaluate('new Set(Array.from(document.querySelectorAll(".catalog-results .product-image-link img"), image => image.currentSrc)).size'), 23);
-  assert.ok(await evaluate('Array.from(document.querySelectorAll(".catalog-results .product-image-link img")).every(image => getComputedStyle(image).objectFit === "contain")'));
-  await screenshot('highfive-full-catalogue', true);
+  assert.equal(await evaluate('document.querySelector(".catalog-count").textContent'), 'Showing 1–12 of 23 products');
+  assert.equal(await evaluate('document.querySelector(".catalog-pagination button:first-child").disabled'), true);
+  const firstPagePhotos = await loadedShopImages();
+  assert.equal(firstPagePhotos.length, 12);
+  await click('.catalog-pagination button:last-child');
+  assert.equal(await evaluate('document.querySelector(".catalog-count").textContent'), 'Showing 13–23 of 23 products');
+  assert.equal(await evaluate('document.querySelector(".catalog-pagination button:last-child").disabled'), true);
+  const secondPagePhotos = await loadedShopImages();
+  assert.equal(secondPagePhotos.length, 11);
+  assert.equal(new Set([...firstPagePhotos, ...secondPagePhotos]).size, 23);
+  await click('.catalog-pagination button:first-child');
+  assert.equal(await evaluate('document.querySelector(".catalog-pagination [aria-current]").textContent'), '1');
+  await click('.catalog-pagination [aria-label="Page 2"]');
+  await fill('input[aria-label="Search products"]', 'watch bracelet');
+  assert.equal(await evaluate('document.querySelector(".catalog-count").textContent'), '1 product');
+  assert.equal(await evaluate('!!document.querySelector(".catalog-pagination")'), false);
+  await click('.filter-title button');
+  assert.equal(await evaluate('document.querySelector(".catalog-pagination [aria-current]").textContent'), '1');
+  pass('Catalogue pagination displays all 23 full product photos across both pages and resets on search');
   await fill('.catalog-toolbar select', 'descending');
   assert.equal(await evaluate('document.querySelector(".product-card .price").textContent'), 'GH₵300.00');
   await fill('.price-filter label:last-child input', '175');
-  assert.equal(await evaluate('document.querySelector(".catalog-count").textContent'), '11 products');
+  assert.equal(await evaluate('document.querySelector(".catalog-count").textContent'), 'Showing 1–11 of 11 products');
   await click('.filter-fields fieldset:last-child label:last-child input');
   assert.equal(await evaluate('document.querySelectorAll(".product-card").length'), 0);
   await click('.filter-title button');
-  assert.equal(await evaluate('document.querySelectorAll(".product-card").length'), 23);
+  assert.equal(await evaluate('document.querySelectorAll(".product-card").length'), 12);
   await click('.quick-view-trigger');
   assert.ok(await evaluate('!!document.querySelector("dialog[open]")'));
   await click('dialog [aria-label="Close dialog"]');
@@ -253,6 +270,10 @@ try {
     }
   }
   await viewport(390, 844);
+  await go('/shop');
+  await click('.catalog-pagination button:last-child');
+  assert.equal(await evaluate('document.querySelector(".catalog-count").textContent'), 'Showing 13–23 of 23 products');
+  assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), 'Mobile catalogue page two overflows');
   await go('/');
   await click('.menu-trigger');
   assert.ok(await evaluate('!!document.querySelector("dialog .drawer-links")'));
